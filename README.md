@@ -13,6 +13,21 @@ See the presentation here:
 
 ## Run Petclinic locally
 
+## Capstone Changes (CodeMie AI-SDLC)
+
+This fork (`capstone_codemei`) implements **EPMCDMETST-83157** on Spring Petclinic:
+- Adds a non-submitting **Clear** link (`@{/owners/find}`) on `/owners/find` (`src/main/resources/templates/owners/findOwners.html`).
+- Preserves and normalizes `lastName` on invalid/out-of-bounds pagination redirects (`src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java`).
+- Covers the behavior in `OwnerControllerTests` (`src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java`).
+- Confluence docs: Plan (`3046129841`), Solution Design (`3046517915`), QA Report (`3046518886`).
+
+### Local Verification (PowerShell / JDK 21)
+```powershell
+.\mvnw.cmd spring-javaformat:apply test -Dtest=OwnerControllerTests
+.\mvnw.cmd -DskipTests package
+.\mvnw.cmd spring-boot:run
+
+
 Spring Petclinic is a [Spring Boot](https://spring.io/guides/gs/spring-boot) application built using [Maven](https://spring.io/guides/gs/maven/) or [Gradle](https://spring.io/guides/gs/gradle/).
 Java 17 or later is required for the build, and the application can run with Java 17 or newer.
 
