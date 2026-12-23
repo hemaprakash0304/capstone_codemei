@@ -50,3 +50,8 @@ _site/
 ### JMeter ###
 jmeter.log
 *.jtl
+
+### Playwright e2e ###
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/
