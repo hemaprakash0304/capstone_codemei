@@ -176,6 +176,18 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void initFindFormRendersClearControl() throws Exception {
+		String html = mockMvc.perform(get("/owners/find"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/findOwners"))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(html).contains("href=\"/owners/find\"").contains(">Clear</a>");
+	}
+
+	@Test
 	void processFindFormSuccess() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
 		when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks);

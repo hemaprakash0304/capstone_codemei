@@ -95,9 +95,9 @@ class OwnerController {
 	public String processFindForm(@RequestParam(defaultValue = "1") int page,
 			@RequestParam(name = "lastName", required = false) String lastNameParam, Owner owner, BindingResult result,
 			Model model, RedirectAttributes redirectAttributes) {
-		// allow parameterless GET request for /owners to return all records
+		// An explicit lastName request param takes precedence over the bound
+		// owner.lastName; null or blank means the broadest search (all records).
 		String lastName = lastNameParam != null ? lastNameParam : owner.getLastName();
-		// null or blank signifies broadest possible search
 		lastName = lastName == null ? "" : lastName.strip();
 
 		// find owners by last name
