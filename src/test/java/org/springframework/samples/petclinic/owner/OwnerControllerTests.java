@@ -176,6 +176,18 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void initFindFormRendersClearControl() throws Exception {
+		String html = mockMvc.perform(get("/owners/find"))
+			.andExpect(status().isOk())
+			.andExpect(view().name("owners/findOwners"))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(html).contains("href=\"/owners/find\"").contains(">Clear</a>");
+	}
+
+	@Test
 	void processFindFormSuccess() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()));
 		when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks);
@@ -208,6 +220,34 @@ class OwnerControllerTests {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin"));
 		}
+	}
+
+	@Test
+	void processFindFormRedirectsInvalidPageWithoutLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1"));
+	}
+
+	@Test
+	void processFindFormRedirectsInvalidPagePreservingLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin"));
+	}
+
+	@Test
+	void processFindFormRedirectsOutOfBoundsPageWithLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "99").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin"));
+	}
+
+	@Test
+	void processFindFormRedirectDropsBlankLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0").param("lastName", "   "))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1"));
 	}
 
 	@Test

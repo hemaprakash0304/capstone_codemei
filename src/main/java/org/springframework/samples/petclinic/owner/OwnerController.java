@@ -92,16 +92,13 @@ class OwnerController {
 	}
 
 	@GetMapping("/owners")
-	public String processFindForm(@RequestParam(defaultValue = "1") int page, Owner owner, BindingResult result,
+	public String processFindForm(@RequestParam(defaultValue = "1") int page,
+			@RequestParam(name = "lastName", required = false) String lastNameParam, Owner owner, BindingResult result,
 			Model model, RedirectAttributes redirectAttributes) {
-		// allow parameterless GET request for /owners to return all records
-		String lastName = owner.getLastName();
-		if (lastName == null) {
-			lastName = ""; // empty string signifies broadest possible search
-		}
-		else {
-			lastName = lastName.strip();
-		}
+		// An explicit lastName request param takes precedence over the bound
+		// owner.lastName; null or blank means the broadest search (all records).
+		String lastName = lastNameParam != null ? lastNameParam : owner.getLastName();
+		lastName = lastName == null ? "" : lastName.strip();
 
 		// find owners by last name
 		Page<Owner> ownersResults = findPaginatedForOwnersLastName(page, lastName);
