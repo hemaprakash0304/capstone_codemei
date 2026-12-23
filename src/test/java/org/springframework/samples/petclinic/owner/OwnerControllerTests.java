@@ -211,6 +211,34 @@ class OwnerControllerTests {
 	}
 
 	@Test
+	void processFindFormRedirectsInvalidPageWithoutLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1"));
+	}
+
+	@Test
+	void processFindFormRedirectsInvalidPagePreservingLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin"));
+	}
+
+	@Test
+	void processFindFormRedirectsOutOfBoundsPageWithLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "99").param("lastName", "Franklin"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin"));
+	}
+
+	@Test
+	void processFindFormRedirectDropsBlankLastName() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0").param("lastName", "   "))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1"));
+	}
+
+	@Test
 	void processFindFormByLastName() throws Exception {
 		Page<Owner> tasks = new PageImpl<>(List.of(george()));
 		when(this.owners.findByLastNameStartingWith(eq("Franklin"), any(Pageable.class))).thenReturn(tasks);
