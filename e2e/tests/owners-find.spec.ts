@@ -29,3 +29,30 @@ test.describe('EPMCDMETST-83157: Find Owners Clear & Invalid Page Redirect', () 
     await expect(page).toHaveURL(/\/owners\?page=1$/);
   });
 });
+
+test.describe('EPMCDMETST-84733: Show all owners', () => {
+  test('Show all owners navigates to /owners and displays the owners table', async ({ page }) => {
+    await page.goto('/owners/find');
+    await page.getByRole('link', { name: 'Show all owners' }).click();
+
+    await expect(page).toHaveURL(/\/owners$/);
+    await expect(page.locator('#owners')).toBeVisible();
+  });
+
+  test('Show all owners after a filtered search removes lastName and shows unfiltered results', async ({ page }) => {
+    await page.goto('/owners?lastName=Davis');
+    await expect(page).toHaveURL(/lastName=Davis/);
+    await expect(page.locator('#owners')).toBeVisible();
+    const rows = page.locator('#owners tbody tr');
+    const filteredCount = await rows.count();
+    expect(filteredCount).toBeGreaterThanOrEqual(1);
+
+    await page.goto('/owners/find');
+    await page.getByRole('link', { name: 'Show all owners' }).click();
+
+    await expect(page).toHaveURL(/\/owners$/);
+    expect(page.url()).not.toContain('lastName');
+    await expect(page.locator('#owners')).toBeVisible();
+    expect(await rows.count()).toBeGreaterThanOrEqual(filteredCount);
+  });
+});
