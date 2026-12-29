@@ -29,3 +29,36 @@ test.describe('EPMCDMETST-83157: Find Owners Clear & Invalid Page Redirect', () 
     await expect(page).toHaveURL(/\/owners\?page=1$/);
   });
 });
+
+test.describe('EPMCDMETST-84733: Show all owners', () => {
+  test('Show all owners navigates to /owners and displays the owners table', async ({ page }) => {
+    await page.goto('/owners/find');
+    await page.getByRole('link', { name: 'Show all owners' }).click();
+
+    await expect(page).toHaveURL(/\/owners$/);
+    await expect(page.locator('#owners')).toBeVisible();
+  });
+
+  test('Clear empties a typed last name', async ({ page }) => {
+    await page.goto('/owners/find');
+    const lastNameInput = page.locator('input[name="lastName"]');
+
+    await lastNameInput.fill('Smith');
+    await page.getByRole('link', { name: 'Clear' }).click();
+
+    await expect(page).toHaveURL(/\/owners\/find$/);
+    await expect(lastNameInput).toHaveValue('');
+  });
+
+  test('Show all owners after a filtered search removes lastName and shows unfiltered results', async ({ page }) => {
+    await page.goto('/owners?lastName=Davis');
+    await expect(page.locator('#owners tbody tr')).toHaveCount(2);
+
+    await page.goto('/owners/find');
+    await page.getByRole('link', { name: 'Show all owners' }).click();
+
+    await expect(page).toHaveURL(/\/owners$/);
+    expect(page.url()).not.toContain('lastName');
+    await expect(page.locator('#owners tbody tr')).toHaveCount(5);
+  });
+});
