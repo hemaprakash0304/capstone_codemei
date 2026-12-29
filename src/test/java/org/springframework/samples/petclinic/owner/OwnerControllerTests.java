@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.empty;
@@ -211,6 +213,77 @@ class OwnerControllerTests {
 		assertThat(StringUtils.countOccurrencesOf(html, "href=\"/owners?page=1&amp;lastName=Franklin\"")).isEqualTo(3);
 
 		assertThat(StringUtils.countOccurrencesOf(html, "href=\"/owners?page=3&amp;lastName=Franklin\"")).isEqualTo(3);
+	}
+
+	@Test
+	void sortParamMapsToWhitelistedSort() throws Exception {
+		Map<String, Sort> expected = Map.of("name,asc", Sort.by(Sort.Direction.ASC, "lastName", "firstName"),
+				"name,desc", Sort.by(Sort.Direction.DESC, "lastName", "firstName"), "city,asc",
+				Sort.by(Sort.Direction.ASC, "city", "lastName", "firstName"), "city,desc",
+				Sort.by(Sort.Direction.DESC, "city", "lastName", "firstName"));
+		for (Map.Entry<String, Sort> entry : expected.entrySet()) {
+			Pageable pageable = PageRequest.of(0, 5, entry.getValue());
+			given(this.owners.findByLastNameStartingWith("Davis", pageable))
+				.willReturn(new PageImpl<>(List.of(george(), george()), pageable, 2));
+
+			mockMvc.perform(get("/owners").param("lastName", "Davis").param("sort", entry.getKey()))
+				.andExpect(status().isOk())
+				.andExpect(model().attribute("sort", entry.getKey()));
+		}
+	}
+
+	@Test
+	void malformedSortIsTreatedAsUnsorted() throws Exception {
+		Pageable unsorted = PageRequest.of(0, 5, Sort.unsorted());
+		given(this.owners.findByLastNameStartingWith("Davis", unsorted))
+			.willReturn(new PageImpl<>(List.of(george(), george()), unsorted, 2));
+
+		for (String bad : List.of("", "   ", "telephone,asc", "name", "name,sideways", "id,asc", "lastName;drop")) {
+			mockMvc.perform(get("/owners").param("lastName", "Davis").param("sort", bad))
+				.andExpect(status().isOk())
+				.andExpect(model().attribute("sort", ""));
+		}
+	}
+
+	@Test
+	void paginationLinksPreserveSort() throws Exception {
+		Pageable page = PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "city", "lastName", "firstName"));
+		given(this.owners.findByLastNameStartingWith("Franklin", page))
+			.willReturn(new PageImpl<>(List.of(george()), page, 11));
+
+		String html = mockMvc
+			.perform(get("/owners").param("page", "2").param("lastName", "Franklin").param("sort", "city,desc"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(StringUtils.countOccurrencesOf(html,
+				"href=\"/owners?page=1&amp;lastName=Franklin&amp;sort=city,desc\""))
+			.isEqualTo(3);
+		assertThat(StringUtils.countOccurrencesOf(html,
+				"href=\"/owners?page=3&amp;lastName=Franklin&amp;sort=city,desc\""))
+			.isEqualTo(3);
+		assertThat(html).contains("<option value=\"city,desc\" selected=\"selected\">");
+	}
+
+	@Test
+	void processFindFormRedirectsInvalidPagePreservingLastNameAndSort() throws Exception {
+		for (int page : List.of(0, 99)) {
+			mockMvc
+				.perform(get("/owners").param("page", Integer.toString(page))
+					.param("lastName", "Franklin")
+					.param("sort", "name,desc"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/owners?page=1&lastName=Franklin&sort=name%2Cdesc"));
+		}
+	}
+
+	@Test
+	void processFindFormRedirectDropsMalformedSort() throws Exception {
+		mockMvc.perform(get("/owners").param("page", "0").param("sort", "bogus"))
+			.andExpect(status().is3xxRedirection())
+			.andExpect(redirectedUrl("/owners?page=1"));
 	}
 
 	@Test

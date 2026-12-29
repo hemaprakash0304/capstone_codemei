@@ -16,12 +16,15 @@
 package org.springframework.samples.petclinic.owner;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -49,6 +52,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 class OwnerController {
 
 	private static final String VIEWS_OWNER_CREATE_OR_UPDATE_FORM = "owners/createOrUpdateOwnerForm";
+
+	private static final Set<String> ALLOWED_SORTS = Set.of("name,asc", "name,desc", "city,asc", "city,desc");
 
 	private final OwnerRepository owners;
 
@@ -93,19 +98,26 @@ class OwnerController {
 
 	@GetMapping("/owners")
 	public String processFindForm(@RequestParam(defaultValue = "1") int page,
-			@RequestParam(name = "lastName", required = false) String lastNameParam, Owner owner, BindingResult result,
+			@RequestParam(name = "lastName", required = false) String lastNameParam,
+			@RequestParam(name = "sort", required = false) String sortParam, Owner owner, BindingResult result,
 			Model model, RedirectAttributes redirectAttributes) {
 		// An explicit lastName request param takes precedence over the bound
 		// owner.lastName; null or blank means the broadest search (all records).
 		String lastName = lastNameParam != null ? lastNameParam : owner.getLastName();
 		lastName = lastName == null ? "" : lastName.strip();
 
+		// only whitelisted sort values are honoured; anything else means unsorted
+		String sort = normalizeSort(sortParam);
+
 		// find owners by last name
-		Page<Owner> ownersResults = findPaginatedForOwnersLastName(page, lastName);
+		Page<Owner> ownersResults = findPaginatedForOwnersLastName(page, lastName, toSort(sort));
 		if (page < 1 || page > Math.max(ownersResults.getTotalPages(), 1)) {
 			redirectAttributes.addAttribute("page", 1);
 			if (!lastName.isEmpty()) {
 				redirectAttributes.addAttribute("lastName", lastName);
+			}
+			if (!sort.isEmpty()) {
+				redirectAttributes.addAttribute("sort", sort);
 			}
 			return "redirect:/owners";
 		}
@@ -124,6 +136,7 @@ class OwnerController {
 
 		// multiple owners found
 		model.addAttribute("lastName", lastName);
+		model.addAttribute("sort", sort);
 		return addPaginationModel(page, model, ownersResults);
 	}
 
@@ -136,10 +149,33 @@ class OwnerController {
 		return "owners/ownersList";
 	}
 
-	private Page<Owner> findPaginatedForOwnersLastName(int page, String lastname) {
+	/**
+	 * Returns the sort value if it is one of the supported options, otherwise an empty
+	 * string (unsorted).
+	 */
+	private static String normalizeSort(String sortParam) {
+		if (sortParam == null) {
+			return "";
+		}
+		String candidate = sortParam.strip().toLowerCase(Locale.ROOT);
+		return ALLOWED_SORTS.contains(candidate) ? candidate : "";
+	}
+
+	/** Maps a normalized sort value to fixed Owner properties. */
+	private static Sort toSort(String sort) {
+		return switch (sort) {
+			case "name,asc" -> Sort.by(Sort.Direction.ASC, "lastName", "firstName");
+			case "name,desc" -> Sort.by(Sort.Direction.DESC, "lastName", "firstName");
+			case "city,asc" -> Sort.by(Sort.Direction.ASC, "city", "lastName", "firstName");
+			case "city,desc" -> Sort.by(Sort.Direction.DESC, "city", "lastName", "firstName");
+			default -> Sort.unsorted();
+		};
+	}
+
+	private Page<Owner> findPaginatedForOwnersLastName(int page, String lastname, Sort sort) {
 		int pageSize = 5;
 		int validatedPage = Math.max(page, 1);
-		Pageable pageable = PageRequest.of(validatedPage - 1, pageSize);
+		Pageable pageable = PageRequest.of(validatedPage - 1, pageSize, sort);
 		return owners.findByLastNameStartingWith(lastname, pageable);
 	}
 
